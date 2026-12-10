@@ -164,7 +164,7 @@ export function ReceiptArt({ data }: { data: ReceiptData }) {
 export function useReceipt() {
   const [data, setData] = useState<ReceiptData | null>(null);
   const [busy, setBusy] = useState(false);
-  const ref = useRef<View>(null);
+  const ref = useRef<any>(null);
   const ins = useSafeAreaInsets();
 
   const share = async () => {
