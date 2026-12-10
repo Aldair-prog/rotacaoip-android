@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Button, Card, ErrorBanner, IconButton, KV, Money, Screen, failure, success, wdStatus } from '../../src/components/ui';
@@ -7,7 +7,8 @@ import { api, ApiError, Withdraw } from '../../src/lib/api';
 import { brl, dateTime, txDate } from '../../src/lib/format';
 import { displayKey, keyLabel } from '../../src/lib/pix';
 import { C } from '../../src/theme';
-import { BRAND, A } from '../../src/brand';
+import { A } from '../../src/brand';
+import { useReceipt } from '../../src/components/Receipt';
 
 const ACTIVE = ['PENDING_ANALYSIS', 'APPROVED'];
 
@@ -94,6 +95,34 @@ export default function Saque() {
   const isQr = w?.destination_type === 'QR_CODE';
   const dest = isQr ? w?.description || 'QR Code Pix' : displayKey(w?.pix_key ?? '', w?.pix_key_type ?? null);
 
+  const receipt = useReceipt();
+  const openReceipt = () => {
+    if (!w) return;
+    receipt.open({
+      title: isQr ? 'pagamento' : 'saque',
+      amount: brl(w.net_amount),
+      date: dateTime(txDate(w)).replace(' às ', ', '),
+      details: [
+        { k: 'Valor solicitado', v: brl(w.amount) },
+        ...(w.fee ? [{ k: 'Taxa', v: brl(w.fee) }] : []),
+        { k: 'Tipo de transferência', v: isQr ? 'PAGAMENTO QR CODE PIX' : 'SISTEMA PIX (SPI)' },
+        ...(!isQr && w.description ? [{ k: 'Descrição', v: String(w.description) }] : []),
+      ],
+      partyTitle: 'Destino',
+      partyIcon: 'paper-plane-outline',
+      party: isQr
+        ? [{ k: 'Recebedor', v: dest }]
+        : [
+            { k: 'Chave Pix', v: dest },
+            { k: 'Tipo de chave', v: keyLabel(w.pix_key_type) },
+          ],
+      ids: [
+        { k: 'ID da transação', v: w.id },
+        ...(w.external_id ? [{ k: 'Identificador Pix (E2E)', v: String(w.external_id) }] : []),
+      ],
+    });
+  };
+
   return (
     <Screen
       bottomPad={40}
@@ -176,13 +205,7 @@ export default function Saque() {
                 title="Compartilhar comprovante"
                 icon="share-outline"
                 variant="secondary"
-                onPress={() =>
-                  Share.share({
-                    message:
-                      `Comprovante ${BRAND.name}\n\n` +
-                      `Pix de ${brl(w.net_amount)}\nPara: ${dest}\nData: ${dateTime(txDate(w))}\nID: ${w.id}${w.external_id ? `\nE2E: ${w.external_id}` : ''}`,
-                  })
-                }
+                onPress={openReceipt}
               />
             ) : null}
             {w.status === 'PENDING_ANALYSIS' ? (
@@ -192,6 +215,7 @@ export default function Saque() {
           </View>
         </>
       ) : null}
+    {receipt.node}
     </Screen>
   );
 }

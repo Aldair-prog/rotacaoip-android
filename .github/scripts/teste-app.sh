@@ -82,6 +82,12 @@ abas() {
     sleep 2
     if adb logcat -d | grep -q PULL_REFRESH; then echo "puxar pra atualizar aba $x: OK" | tee -a "$OUT/resumo.txt"; else echo "PUXAR NÃO ATUALIZOU aba $x" | tee -a "$OUT/resumo.txt"; fi
   done
+  # Comprovante em imagem (exemplo)
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-comprovante" "$PKG" >/dev/null 2>&1
+  sleep 6
+  adb exec-out screencap -p >"$OUT/$NOME-comprovante.png"
+  adb shell pidof "$PKG" >/dev/null && echo "comprovante: OK" | tee -a "$OUT/resumo.txt" || echo "APP FECHOU NO COMPROVANTE" | tee -a "$OUT/resumo.txt"
+  adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
   # Painel Admin (WebView) e telas de documento
   adb shell am start -a android.intent.action.VIEW -d "$SCHEME://admin" "$PKG" >/dev/null 2>&1
   sleep 12

@@ -6,10 +6,11 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Button, Card, ErrorBanner, IconButton, KV, Money, Screen, success, txStatus } from '../../src/components/ui';
 import { api, ApiError, Transaction } from '../../src/lib/api';
-import { brl, dateTime, txDate } from '../../src/lib/format';
+import { brl, dateTime, maskDoc, txDate } from '../../src/lib/format';
 import { chargeCache } from '../../src/lib/cache';
 import { C } from '../../src/theme';
 import { BRAND } from '../../src/brand';
+import { useReceipt } from '../../src/components/Receipt';
 
 const WAITING = ['PENDING', 'PROCESSING'];
 
@@ -64,6 +65,37 @@ export default function Cobranca() {
   const amount = tx?.amount ?? cached?.amount ?? 0;
   const info = txStatus(tx?.status ?? (cached ? 'PENDING' : undefined));
   const paid = tx?.status === 'APPROVED';
+  const receipt = useReceipt();
+  const openReceipt = () => {
+    const paidAt = tx?.paid_at ?? tx?.paidAt ?? (tx ? txDate(tx) : null);
+    const created = tx?.created_at ?? tx?.createdAt ?? null;
+    const doc = tx?.customer?.document;
+    const docNum = typeof doc === 'string' ? doc : doc?.number;
+    const payer = tx?.customer?.name || tx?.payer?.name;
+    const e2e = tx?.pix?.end_to_end_id ?? tx?.pix?.endToEndId ?? tx?.end_to_end_id ?? tx?.endToEndId ?? tx?.e2e_id;
+    receipt.open({
+      title: 'Pix recebido',
+      amount: brl(amount),
+      date: dateTime(paidAt).replace(' às ', ', '),
+      details: [
+        { k: 'Situação', v: 'Pago' },
+        { k: 'Tipo de transferência', v: 'SISTEMA PIX (SPI)' },
+        ...(created ? [{ k: 'Cobrança criada em', v: dateTime(created) }] : []),
+        { k: 'Pago em', v: dateTime(paidAt) },
+        ...(tx?.description ? [{ k: 'Descrição', v: String(tx.description) }] : []),
+      ],
+      partyTitle: 'Pagador',
+      partyIcon: 'person-outline',
+      party: [
+        ...(payer ? [{ k: 'Nome', v: String(payer) }] : []),
+        ...(docNum ? [{ k: 'Documento', v: maskDoc(String(docNum)) }] : []),
+      ],
+      ids: [
+        { k: 'ID da transação', v: String(tx?.id ?? id) },
+        ...(e2e ? [{ k: 'Identificador Pix (E2E)', v: String(e2e) }] : []),
+      ],
+    });
+  };
   const waiting = !tx || WAITING.includes(tx.status ?? '');
 
   const copy = async () => {
@@ -115,20 +147,7 @@ export default function Cobranca() {
             icon="share-outline"
             variant="secondary"
             style={{ marginTop: 20, alignSelf: 'stretch' }}
-            onPress={() =>
-              Share.share({
-                message: [
-                  `Comprovante de Pix recebido · ${BRAND.name}`,
-                  '',
-                  `Valor: ${brl(amount)}`,
-                  tx?.customer?.name ? `Pagador: ${tx.customer.name}` : null,
-                  `Data: ${dateTime(tx?.paid_at ?? tx?.paidAt ?? (tx ? txDate(tx) : null))}`,
-                  `Identificador: ${id}`,
-                ]
-                  .filter(Boolean)
-                  .join('\n'),
-              })
-            }
+            onPress={openReceipt}
           />
         </Card>
       ) : code || image ? (
@@ -175,6 +194,7 @@ export default function Cobranca() {
         {tx?.description ? <KV k="Descrição" v={tx.description} /> : null}
         <KV k="Identificador" v={id.slice(0, 8).toUpperCase()} last />
       </Card>
+    {receipt.node}
     </Screen>
   );
 }
