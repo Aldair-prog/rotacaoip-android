@@ -110,19 +110,21 @@ tocar() {
   local XY
   XY=$(tela | python3 -c "
 import sys,re
-x=sys.stdin.read(); alvo=sys.argv[1].lower()
+x=sys.stdin.read(); alvo=sys.argv[1].lower(); fx=float(sys.argv[2])
 for m in re.finditer(r'<node [^>]*>', x):
     n=m.group(0)
     t=(re.search(r'text=\"([^\"]*)\"',n) or [None,''])[1]+' '+(re.search(r'content-desc=\"([^\"]*)\"',n) or [None,''])[1]
     if alvo in t.lower():
         b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',n)
         if b:
-            a,c,d,e=map(int,b.groups()); print((a+d)//2,(c+e)//2); break
-" "$1")
+            a,c,d,e=map(int,b.groups()); print(int(a+(d-a)*fx),(c+e)//2); break
+" "$1" "${2:-0.5}")
   [ -n "$XY" ] && adb shell input tap $XY && return 0
   return 1
 }
 vivo() { adb shell pidof "$1" >/dev/null; }
+na_frente() { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$1"; }
+garante_frente() { na_frente "$1" || { adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6; }; }
 # toca no campo de texto número N (1 = primeiro) da tela
 campo() {
   local XY
@@ -156,15 +158,16 @@ completo() {
   checa "teclado não abre sozinho no login" "! adb shell dumpsys input_method | grep -q 'mInputShown=true'"
   tocar "Entrar" ; sleep 2; adb exec-out screencap -p >"$OUT/$NOME-c-login-vazio.png"
   checa "Entrar sem preencher não fecha o app" "vivo $PKG"
-  if tocar "Esqueceu a senha"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-esqueceu.png"; checa "Esqueceu a senha abre dentro do app" "adb shell dumpsys activity activities | grep -q \"mResumedActivity.*$PKG\""; adb shell input keyevent KEYCODE_BACK; sleep 2; else erro "botão Esqueceu a senha não encontrado"; fi
-  if tocar "Criar conta"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-criar.png"; checa "Criar conta abre dentro do app" "adb shell dumpsys activity activities | grep -q \"mResumedActivity.*$PKG\""; adb shell input keyevent KEYCODE_BACK; sleep 2; else erro "botão Criar conta não encontrado"; fi
+  if tocar "Esqueceu a senha"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-esqueceu.png"; checa "Esqueceu a senha abre dentro do app" "na_frente $PKG && tem 'android.webkit.WebView'"; adb shell input keyevent KEYCODE_BACK; sleep 2; garante_frente $PKG; else erro "botão Esqueceu a senha não encontrado"; fi
+  if tocar "Criar conta" 0.88; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-criar.png"; checa "Criar conta abre dentro do app" "na_frente $PKG && tem 'android.webkit.WebView'"; adb shell input keyevent KEYCODE_BACK; sleep 2; garante_frente $PKG; else erro "botão Criar conta não encontrado"; fi
   # senha errada: tem que mostrar aviso e não fechar
+  garante_frente $PKG
   campo 1 && adb shell input text "teste-automatico@exemplo.com"
   campo 2 && adb shell input text "SenhaErrada123"
   adb shell input keyevent KEYCODE_BACK; sleep 1
   tocar "Entrar"; sleep 8
   adb exec-out screencap -p >"$OUT/$NOME-c-senha-errada.png"
-  checa "senha errada mostra aviso sem fechar" "vivo $PKG"
+  checa "senha errada mostra aviso sem fechar" "vivo $PKG && na_frente $PKG && tem 'incorretos\|inválid\|Muitas tentativas\|não foi possível'"
 
   # 2) Sessão vencida: tem que voltar para o login sozinho
   adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-sessao-vencida" "$PKG" >/dev/null 2>&1
