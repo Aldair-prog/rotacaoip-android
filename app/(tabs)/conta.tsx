@@ -101,14 +101,14 @@ export default function Conta() {
           iconBg={C.redSoft}
           title={`Entrar com ${biometricLabel}`}
           subtitle={biometricAvailable ? 'Ao abrir o app e antes de enviar dinheiro' : `Configure nos ajustes do ${DEVICE}`}
-          right={<Switch value={biometricEnabled} disabled={!biometricAvailable} onValueChange={setBiometricEnabled} trackColor={{ true: C.red }} />}
+          right={<Switch value={biometricEnabled} disabled={!biometricAvailable} onValueChange={setBiometricEnabled} trackColor={{ true: C.red, false: '#3A3B42' }} thumbColor="#FFFFFF" ios_backgroundColor="#3A3B42" />}
         />
         <Row
           icon="eye-off"
           iconColor={C.silver}
           title="Ocultar valores"
           subtitle="Esconde saldos e valores na tela inicial"
-          right={<Switch value={hideValues} onValueChange={setHideValues} trackColor={{ true: C.red }} />}
+          right={<Switch value={hideValues} onValueChange={setHideValues} trackColor={{ true: C.red, false: '#3A3B42' }} thumbColor="#FFFFFF" ios_backgroundColor="#3A3B42" />}
         />
         <Row
           icon="notifications"
@@ -116,7 +116,7 @@ export default function Conta() {
           iconBg={C.redSoft}
           title="Notificações"
           subtitle="Avisa cada Pix recebido e cada saque"
-          right={<Switch value={notif} onValueChange={toggleNotif} trackColor={{ true: C.red }} />}
+          right={<Switch value={notif} onValueChange={toggleNotif} trackColor={{ true: C.red, false: '#3A3B42' }} thumbColor="#FFFFFF" ios_backgroundColor="#3A3B42" />}
           last
         />
       </Card>

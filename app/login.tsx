@@ -247,7 +247,7 @@ export default function Login() {
             <View style={st.keepRow2}>
               <Ionicons name="time-outline" size={20} color={C.muted} />
               <Text style={st.keepText2}>Permanecer conectado</Text>
-              <Switch value={keep} onValueChange={setKeep} trackColor={{ true: C.red }} />
+              <Switch value={keep} onValueChange={setKeep} trackColor={{ true: C.red, false: '#3A3B42' }} thumbColor="#FFFFFF" ios_backgroundColor="#3A3B42" />
             </View>
             <View style={st.optLine} />
             <View style={st.keepRow2}>
@@ -266,7 +266,7 @@ export default function Login() {
                     setHasSaved(false);
                   }
                 }}
-                trackColor={{ true: C.red }}
+                trackColor={{ true: C.red, false: '#3A3B42' }} thumbColor="#FFFFFF" ios_backgroundColor="#3A3B42"
               />
             </View>
           </View>
