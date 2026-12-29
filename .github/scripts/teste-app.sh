@@ -102,5 +102,133 @@ abas() {
 }
 abas connect br.com.connectmdcpay.app connectpay
 abas stratton br.com.strattonpay.app strattonpay
+
+# ---------- utilidades para achar e tocar textos na tela ----------
+tela() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null; }
+tem() { tela | grep -qi "$1"; }
+tocar() {
+  local XY
+  XY=$(tela | python3 -c "
+import sys,re
+x=sys.stdin.read(); alvo=sys.argv[1].lower()
+for m in re.finditer(r'<node [^>]*>', x):
+    n=m.group(0)
+    t=(re.search(r'text=\"([^\"]*)\"',n) or [None,''])[1]+' '+(re.search(r'content-desc=\"([^\"]*)\"',n) or [None,''])[1]
+    if alvo in t.lower():
+        b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',n)
+        if b:
+            a,c,d,e=map(int,b.groups()); print((a+d)//2,(c+e)//2); break
+" "$1")
+  [ -n "$XY" ] && adb shell input tap $XY && return 0
+  return 1
+}
+vivo() { adb shell pidof "$1" >/dev/null; }
+# toca no campo de texto número N (1 = primeiro) da tela
+campo() {
+  local XY
+  XY=$(tela | python3 -c "
+import sys,re
+x=sys.stdin.read(); k=int(sys.argv[1]); i=0
+for m in re.finditer(r'<node [^>]*class=\"android.widget.EditText\"[^>]*>', x):
+    i+=1
+    if i==k:
+        a,c,d,e=map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',m.group(0)).groups()); print((a+d)//2,(c+e)//2); break
+" "$1")
+  [ -n "$XY" ] && adb shell input tap $XY && return 0
+  return 1
+}
+ok() { echo "$1: OK" | tee -a "$OUT/resumo.txt"; }
+erro() { echo "ERRO: $1" | tee -a "$OUT/resumo.txt"; }
+checa() { if eval "$2"; then ok "$1"; else erro "$1"; fi; }
+
+completo() {
+  local NOME=$1 PKG=$2 SCHEME=$3 APK=$4
+  echo "=== teste completo $NOME ===" | tee -a "$OUT/resumo.txt"
+  adb logcat -c
+
+  # 1) Primeira vez / deslogado: tela de login e todos os botões dela
+  adb shell pm clear "$PKG" >/dev/null
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 10
+  adb exec-out screencap -p >"$OUT/$NOME-c-login.png"
+  checa "login aparece para quem não está logado" "tem 'Esqueceu a senha'"
+  checa "teclado não abre sozinho no login" "! adb shell dumpsys input_method | grep -q 'mInputShown=true'"
+  tocar "Entrar" ; sleep 2; adb exec-out screencap -p >"$OUT/$NOME-c-login-vazio.png"
+  checa "Entrar sem preencher não fecha o app" "vivo $PKG"
+  if tocar "Esqueceu a senha"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-esqueceu.png"; checa "Esqueceu a senha abre dentro do app" "adb shell dumpsys activity activities | grep -q \"mResumedActivity.*$PKG\""; adb shell input keyevent KEYCODE_BACK; sleep 2; else erro "botão Esqueceu a senha não encontrado"; fi
+  if tocar "Criar conta"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-criar.png"; checa "Criar conta abre dentro do app" "adb shell dumpsys activity activities | grep -q \"mResumedActivity.*$PKG\""; adb shell input keyevent KEYCODE_BACK; sleep 2; else erro "botão Criar conta não encontrado"; fi
+  # senha errada: tem que mostrar aviso e não fechar
+  campo 1 && adb shell input text "teste-automatico@exemplo.com"
+  campo 2 && adb shell input text "SenhaErrada123"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  tocar "Entrar"; sleep 8
+  adb exec-out screencap -p >"$OUT/$NOME-c-senha-errada.png"
+  checa "senha errada mostra aviso sem fechar" "vivo $PKG"
+
+  # 2) Sessão vencida: tem que voltar para o login sozinho
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-sessao-vencida" "$PKG" >/dev/null 2>&1
+  sleep 14
+  adb exec-out screencap -p >"$OUT/$NOME-c-sessao-vencida.png"
+  checa "sessão vencida volta para o login" "tem 'Esqueceu a senha'"
+
+  # 3) Quem já usava abre o app SEM internet: não pode ser deslogado
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-guardar-sessao" "$PKG" >/dev/null 2>&1
+  sleep 5
+  checa "sessão de teste guardada" "tem 'sessao-guardada'"
+  # atualização por cima (mesmo APK instalado de novo, como uma versão nova)
+  adb install -r -g "$APK" >/dev/null 2>&1 && ok "atualização por cima instalou" || erro "atualização por cima falhou"
+  adb shell am force-stop "$PKG"
+  adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; sleep 4
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 14
+  adb exec-out screencap -p >"$OUT/$NOME-c-sem-internet.png"
+  checa "sem internet: continua logado (não desloga)" "! tem 'Esqueceu a senha'"
+  checa "sem internet: app aberto" "vivo $PKG"
+  # internet volta: o token de teste é falso, então agora sim tem que voltar para o login
+  adb shell cmd connectivity airplane-mode disable; adb shell svc wifi enable; adb shell svc data enable; sleep 12
+  adb shell input swipe 540 650 540 1700 900; sleep 10
+  adb exec-out screencap -p >"$OUT/$NOME-c-internet-voltou.png"
+  checa "internet voltou e token inválido: volta para o login" "tem 'Esqueceu a senha'"
+
+  # 4) Todas as telas internas (com sessão de teste)
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-abas" "$PKG" >/dev/null 2>&1
+  sleep 8
+  for rota in avisos "cobranca/teste-1" "saque/teste-1" pagar-qr; do
+    adb shell am start -a android.intent.action.VIEW -d "$SCHEME://$rota" "$PKG" >/dev/null 2>&1
+    sleep 6
+    f=$(echo "$rota" | tr '/' '-')
+    adb exec-out screencap -p >"$OUT/$NOME-c-tela-$f.png"
+    checa "tela $rota abre sem fechar" "vivo $PKG"
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+  done
+
+  # 5) Toques aleatórios em tudo (1.500 toques, rolagens e gestos)
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-abas" "$PKG" >/dev/null 2>&1
+  sleep 6
+  adb logcat -c
+  adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 200 -s 7 1500 >"$OUT/$NOME-monkey.txt" 2>&1
+  adb exec-out screencap -p >"$OUT/$NOME-c-monkey-fim.png"
+  if grep -q "CRASH\|Monkey aborted" "$OUT/$NOME-monkey.txt" || adb logcat -d | grep -q "FATAL EXCEPTION"; then erro "toques aleatórios derrubaram o app"; grep -A20 "CRASH\|FATAL" "$OUT/$NOME-monkey.txt" | head -40 >>"$OUT/resumo.txt"; else ok "1.500 toques aleatórios sem fechar"; fi
+  adb logcat -d | grep -E "FATAL|ReactNativeJS.*(Error|error)" | head -20 >>"$OUT/resumo.txt"
+
+  # 6) Tela pequena (celular simples)
+  adb shell wm size 720x1280; adb shell wm density 300; sleep 3
+  adb shell am force-stop "$PKG"
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 9
+  adb exec-out screencap -p >"$OUT/$NOME-p-login.png"
+  adb shell am start -a android.intent.action.VIEW -d "$SCHEME://teste-abas" "$PKG" >/dev/null 2>&1
+  sleep 8
+  for i in 1 2 3 4 5; do
+    x=$(( (i*2-1) * 72 )); adb shell input tap $x 1225; sleep 3
+    adb exec-out screencap -p >"$OUT/$NOME-p-aba-$i.png"
+  done
+  checa "tela pequena sem fechar" "vivo $PKG"
+  adb shell wm size reset; adb shell wm density reset; sleep 3
+}
+
+completo connect br.com.connectmdcpay.app connectpay art/apk-connect/ConnectPay-emulador.apk
+completo stratton br.com.strattonpay.app strattonpay art/apk-stratton/Stratton-emulador.apk
 cat "$OUT/resumo.txt"
 exit 0

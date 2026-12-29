@@ -125,8 +125,12 @@ export function setPanelOpen(open: boolean) {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Quando a renovação falha por falta de internet (e não porque a sessão venceu), o app NÃO desloga
+let refreshOffline = false;
+
 async function refresh(): Promise<boolean> {
   if (!session?.refreshToken) return false;
+  refreshOffline = false;
   if (!refreshing) {
     refreshing = (async () => {
       const tried = session!.refreshToken;
@@ -157,7 +161,10 @@ async function refresh(): Promise<boolean> {
       onSessionChange?.(session);
       return true;
     })()
-      .catch(() => false)
+      .catch((e) => {
+        refreshOffline = e instanceof ApiError && e.status === 0;
+        return false;
+      })
       .finally(() => {
         refreshing = null;
       });
@@ -198,6 +205,8 @@ async function send<T>(
 
   if (res.status === 401 && !opts.retried) {
     if (await refresh()) return req<T>(path, { ...opts, retried: true });
+    // Sem internet na hora de renovar: mantém a sessão e avisa, sem deslogar
+    if (refreshOffline) throw new ApiError('Sem conexão com a internet.', 0);
     // Com o painel aberto, não derruba a sessão do app: ele vai sincronizar o token ao fechar
     if (!sharedWithPanel) {
       session = null;
@@ -241,10 +250,14 @@ export const auth = {
   },
 
   /** Renova a sessão a partir do refresh token salvo (ao abrir o app) */
-  async resume(refreshToken: string): Promise<Session | null> {
+  /** 'offline': sem internet agora; a sessão continua guardada e renova quando a conexão voltar */
+  async resume(refreshToken: string): Promise<Session | null | 'offline'> {
     session = { accessToken: '', refreshToken, expiresAt: null };
     const ok = await refresh();
-    return ok ? session : null;
+    if (ok) return session;
+    if (refreshOffline) return 'offline';
+    session = null;
+    return null;
   },
 };
 

@@ -127,7 +127,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         lastEmailRef.current = email ?? '';
 
         if (refresh) {
-          const s = await auth.resume(refresh).catch(() => null);
+          const s = await auth.resume(refresh).catch(() => 'offline' as const);
+          // Sem internet ao abrir: continua logado com a sessão guardada (renova quando a conexão voltar)
           if (s) {
             const bioOn = bio === '1' && available;
             setBio(bioOn);
