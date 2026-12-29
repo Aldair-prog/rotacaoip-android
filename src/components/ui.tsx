@@ -105,19 +105,28 @@ export function Screen({
   const ins = useSafeAreaInsets();
   const r = useRefresh(onRefresh);
   // Entrada da tela: aparece subindo de leve toda vez que a aba é aberta
-  const enter = useRef(new Animated.Value(0)).current;
+  // Começa visível: se a animação de entrada não rodar por algum motivo, a tela nunca fica em branco
+  const enter = useRef(new Animated.Value(1)).current;
+  const playEnter = useCallback(
+    (from: number, ms: number) => {
+      enter.setValue(from);
+      Animated.timing(enter, { toValue: 1, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => enter.setValue(1));
+      // garantia extra: no máximo 1 segundo depois a tela está 100% visível
+      const t = setTimeout(() => enter.setValue(1), ms + 600);
+      return () => clearTimeout(t);
+    },
+    [enter]
+  );
   useFocusEffect(
     useCallback(() => {
-      enter.setValue(0);
-      Animated.timing(enter, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    }, [enter])
+      return playEnter(0, 340);
+    }, [playEnter])
   );
   // Depois de puxar pra atualizar, a tela "renasce": entra de novo com o conteúdo novo
   useEffect(() => {
     if (!r.stamp) return;
-    enter.setValue(0.2);
-    Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [r.stamp, enter]);
+    return playEnter(0.2, 420);
+  }, [r.stamp, playEnter]);
   const enterStyle = {
     opacity: enter,
     transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],

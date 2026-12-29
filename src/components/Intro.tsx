@@ -5,9 +5,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, FILL } from '../theme';
 import { A, BRAND, LOGO, LOGO_RATIO } from '../brand';
+import { E2E } from '../e2e';
+
+// No APK de teste do emulador as animações rodam uma vez só, para o robô conseguir ler a tela
+const FOREVER = { iterations: E2E ? 1 : -1 };
 
 const loop = (v: Animated.Value, duration: number, easing = Easing.linear) =>
-  Animated.loop(Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true }));
+  Animated.loop(Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true }), FOREVER);
 
 /** Logo da marca com aura pulsando, anéis de scanner girando e um reflexo passando. */
 export function BrandLogo({ size = 132, rings = true }: { size?: number; rings?: boolean }) {
@@ -21,7 +25,8 @@ export function BrandLogo({ size = 132, rings = true }: { size?: number; rings?:
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
+      ]),
+      FOREVER
     );
     const c = Animated.loop(
       Animated.sequence([
@@ -29,7 +34,8 @@ export function BrandLogo({ size = 132, rings = true }: { size?: number; rings?:
         Animated.timing(shine, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(shine, { toValue: 0, duration: 0, useNativeDriver: true }),
         Animated.delay(1400),
-      ])
+      ]),
+      FOREVER
     );
     a.start();
     b.start();

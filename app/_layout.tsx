@@ -66,12 +66,13 @@ function Gate() {
           <Stack.Screen name="pagar-qr" />
           {/* painel web: só arrastar da borda esquerda, para não brigar com a rolagem da página */}
           <Stack.Screen name="admin" options={{ fullScreenGestureEnabled: false }} />
-          <Stack.Screen name="documento" />
           <Stack.Screen name="avisos" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        {/* Páginas oficiais (recuperar senha, criar conta, termos): abrem logado ou não */}
+        <Stack.Screen name="documento" />
       </Stack>
       )}
       {signedIn && locked ? <LockScreen /> : null}
