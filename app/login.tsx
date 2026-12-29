@@ -11,6 +11,7 @@ import { ApiError } from '../src/lib/api';
 import { C } from '../src/theme';
 import { BRAND, LOGO, PANEL_URL } from '../src/brand';
 import { BrandLogo } from '../src/components/Intro';
+import { E2E } from '../src/e2e';
 import { router } from 'expo-router';
 import { openDoc } from '../src/lib/docs';
 
@@ -174,6 +175,10 @@ export default function Login() {
     openDoc(`${WEB}${path}`, title);
   };
   const canSubmit = emailOk && !!password;
+  // Só no APK de teste: registra se os campos foram preenchidos (nunca o conteúdo)
+  useEffect(() => {
+    if (E2E) console.log(`LOGIN_STATE emailOk=${emailOk} senha=${password.length > 0} pode=${canSubmit}`);
+  }, [emailOk, password, canSubmit]);
 
   return (
     <Screen bottomPad={40}>
@@ -235,9 +240,14 @@ export default function Login() {
             </Pressable>
           </Field>
 
-          <Text style={[st.linkSmall, { alignSelf: 'flex-end', marginTop: 12 }]} onPress={() => openPage('/reset-password', 'Recuperar senha')}>
-            Esqueceu a senha?
-          </Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => openPage('/reset-password', 'Recuperar senha')}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ alignSelf: 'flex-end', marginTop: 12 }}
+          >
+            <Text style={st.linkSmall}>Esqueceu a senha?</Text>
+          </Pressable>
 
           <ErrorBanner message={error} />
 
@@ -271,12 +281,18 @@ export default function Login() {
             </View>
           </View>
 
-          <Text style={[st.sub, { textAlign: 'center', marginTop: 24 }]}>
-            Ainda não tem conta?{' '}
-            <Text style={st.link} onPress={() => openPage('/sign-up', 'Criar conta')}>
-              Criar conta
-            </Text>
-          </Text>
+          {/* Área de toque maior: fácil de acertar em qualquer celular */}
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 }}>
+            <Text style={st.sub}>Ainda não tem conta? </Text>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Criar conta"
+              onPress={() => openPage('/sign-up', 'Criar conta')}
+              hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+            >
+              <Text style={st.link}>Criar conta</Text>
+            </Pressable>
+          </View>
         </>
       )}
 

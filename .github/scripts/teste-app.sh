@@ -159,13 +159,15 @@ completo() {
   tocar "Entrar" ; sleep 2; adb exec-out screencap -p >"$OUT/$NOME-c-login-vazio.png"
   checa "Entrar sem preencher não fecha o app" "vivo $PKG"
   if tocar "Esqueceu a senha"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-esqueceu.png"; checa "Esqueceu a senha abre dentro do app" "na_frente $PKG && tem 'android.webkit.WebView'"; adb shell input keyevent KEYCODE_BACK; sleep 2; garante_frente $PKG; else erro "botão Esqueceu a senha não encontrado"; fi
-  if tocar "Criar conta" 0.88; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-criar.png"; checa "Criar conta abre dentro do app" "na_frente $PKG && tem 'android.webkit.WebView'"; adb shell input keyevent KEYCODE_BACK; sleep 2; garante_frente $PKG; else erro "botão Criar conta não encontrado"; fi
+  if tocar "Criar conta"; then sleep 5; adb exec-out screencap -p >"$OUT/$NOME-c-criar.png"; checa "Criar conta abre dentro do app" "na_frente $PKG && tem 'android.webkit.WebView'"; adb shell input keyevent KEYCODE_BACK; sleep 2; garante_frente $PKG; else erro "botão Criar conta não encontrado"; fi
   # senha errada: tem que mostrar aviso e não fechar
   garante_frente $PKG
   campo 1 && adb shell input text "teste-automatico@exemplo.com"
   campo 2 && adb shell input text "SenhaErrada123"
-  adb shell input keyevent KEYCODE_BACK; sleep 1
-  tocar "Entrar"; sleep 8
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  adb exec-out screencap -p >"$OUT/$NOME-c-preenchido.png"
+  adb logcat -d | grep LOGIN_STATE | tail -3 >>"$OUT/resumo.txt"
+  tocar "Entrar" 0.5; sleep 14
   adb exec-out screencap -p >"$OUT/$NOME-c-senha-errada.png"
   checa "senha errada mostra aviso sem fechar" "vivo $PKG && na_frente $PKG && tem 'incorretos\|inválid\|Muitas tentativas\|não foi possível'"
 
